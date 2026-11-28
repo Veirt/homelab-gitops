@@ -1,6 +1,12 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   cfg = config.homelab.services.searxng;
+  searxngSerpapiSrc = pkgs.fetchFromGitHub {
+    owner = "Veirt";
+    repo = "searxng-serpapi";
+    tag = "v1.0.0";
+    hash = "sha256-hFXTNxdQXVsgpyV2fBrluwwe4wYw6hfy9wahE08O+/8=";
+  };
 in
 {
   options.homelab.services.searxng = {
@@ -19,6 +25,6 @@ in
         (builtins.readFile ./searxng.container);
     environment.etc."searxng/settings.yml".source = ./settings.yml;
     environment.etc."searxng/uwsgi.ini".source = ./uwsgi.ini;
-    environment.etc."searxng/searxng_serpapi".source = ./searxng_serpapi;
+    environment.etc."searxng/searxng_serpapi".source = "${searxngSerpapiSrc}/src/searxng_serpapi";
   };
 }
