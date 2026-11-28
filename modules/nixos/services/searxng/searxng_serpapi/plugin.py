@@ -2,267 +2,368 @@
 
 from __future__ import annotations
 
-import os
+import importlib
+import logging
 import threading
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Protocol, cast
 
-from .core import (
-    BACKEND_AUTO,
-    BACKEND_GOOGLE,
-    BACKEND_GOOGLE_IMAGES,
-    BASE_URL,
-    build_params,
-    default_results_per_page,
-    parse_api_key_value,
-    parse_api_keys,
-    parse_results,
-    validate_backend,
+from .client import HttpGet, HttpResponse, SerpApiClient
+from .config import load_config
+from .keys import KeyRing
+from .models import (
+    ImageResult,
+    SafeSearch,
+    SearchRequest,
+    SearchResult,
+    SerpApiConfig,
+    TimeRange,
+    WebResult,
 )
 
-try:  # pragma: no cover - exercised only when SearXNG is installed.
-    from searx.plugins import Plugin, PluginInfo  # pyright: ignore[reportMissingImports]
-except Exception:  # pragma: no cover - keeps package importable without SearXNG.
 
-    @dataclass
-    class PluginInfo:  # type: ignore[no-redef]
-        """Small compatibility stand-in for tests outside SearXNG."""
-
-        id: str
-        name: str
-        description: str
-        preference_section: str | None = "general"
-
-    class Plugin:  # type: ignore[no-redef]
-        """Small compatibility stand-in for tests outside SearXNG."""
-
-        id = ""
-        active = False
-
-        def __init__(self, plg_cfg: Any) -> None:
-            for name, value in getattr(plg_cfg, "__dict__", {}).items():
-                setattr(self, name, value)
-
-        def init(self, app: Any) -> bool:
-            return True
+class _PluginInfoProto:
+    def __init__(
+        self,
+        *,
+        id: str,
+        name: str,
+        description: str,
+        preference_section: str | None = "general",
+    ) -> None: ...
 
 
-class SXNGPlugin(Plugin):  # pyright: ignore[reportGeneralTypeIssues]
+class _PluginBase:
+    id: str = ""
+    active: bool = False
+    log: logging.Logger
+    info: object
+
+    def __init__(self, plg_cfg: object) -> None:
+        for name, value in getattr(plg_cfg, "__dict__", {}).items():
+            setattr(self, name, value)
+
+    def init(self, app: object) -> bool:
+        return True
+
+
+if TYPE_CHECKING:
+    Plugin = _PluginBase
+    PluginInfo = _PluginInfoProto
+else:
+    try:  # pragma: no cover - exercised when SearXNG is installed.
+        from searx.plugins import Plugin, PluginInfo
+    except ImportError:  # pragma: no cover - keeps package importable outside SearXNG.
+
+        @dataclass
+        class PluginInfo:
+            """Minimal compatibility stand-in for tests outside SearXNG."""
+
+            id: str
+            name: str
+            description: str
+            preference_section: str | None = "general"
+
+        Plugin = _PluginBase
+
+
+class _CounterStorage(Protocol):
+    def configure(self, *args: str) -> None: ...
+
+
+class _MetricsModule(Protocol):
+    counter_storage: _CounterStorage | None
+
+    def counter(self, *args: str) -> int: ...
+
+
+class _SettingsModule(Protocol):
+    def get(self, key: str, default: object = ...) -> object: ...
+
+
+_METRICS_LOCK = threading.Lock()
+_REGIONAL_HL = frozenset({"zh-tw", "zh-cn", "zh-hk", "pt-br", "pt-pt"})
+
+
+@dataclass(frozen=True, slots=True)
+class _PluginRuntime:
+    config: SerpApiConfig
+    key_ring: KeyRing
+    client: SerpApiClient
+
+
+class SXNGPlugin(Plugin):
     """SearXNG plugin that appends SerpAPI Google or Google Images results."""
 
     id = "serpapi"
-    info = PluginInfo(
-        id=id,
-        name="SerpAPI Google results",
-        description="Fetches Google web or image results from SerpAPI and adds them to SearXNG results.",
-    )
 
-    def __init__(self, plg_cfg: Any) -> None:
+    def __init__(self, plg_cfg: object) -> None:
         super().__init__(plg_cfg)
         self.info = PluginInfo(
             id=self.id,
             name="SerpAPI Google results",
-            description="Fetches Google web or image results from SerpAPI and adds them to SearXNG results.",
+            description=(
+                "Fetches Google web or image results from SerpAPI and adds them to SearXNG results."
+            ),
+            preference_section="general",
         )
+        if not hasattr(self, "log"):
+            pkg_name = __package__ or "searxng_serpapi"
+            self.log = logging.getLogger(f"{pkg_name}.{self.id}")
+        self._runtime: _PluginRuntime | None = None
 
-        self.api_key = ""
-        self.api_keys: list[str] = []
-        self.backend = BACKEND_AUTO
-        self.timeout = 10.0
-        self.results_per_page: int | None = None
-        self._config_valid = False
-        self._api_key_lock = threading.Lock()
-        self._api_key_cursor = 0
+    @property
+    def config(self) -> SerpApiConfig | None:
+        """Return the active validated configuration, or ``None`` if unconfigured."""
+        return None if self._runtime is None else self._runtime.config
 
-    def init(self, app: Any) -> bool:
-        """Load top-level SerpAPI settings and activate only when valid."""
+    @property
+    def configured(self) -> bool:
+        """Whether the plugin holds a valid SerpAPI configuration."""
+        return self._runtime is not None
+
+    def init(self, app: object) -> bool:
+        """Load top-level ``serpapi:`` settings and activate only when valid."""
         try:
-            from searx import settings as searx_settings  # pyright: ignore[reportAttributeAccessIssue]
-        except Exception:
+            searx_mod = importlib.import_module("searx")
+        except ImportError:
+            self._runtime = None
             return False
 
-        try:
-            config = searx_settings.get("serpapi", {})
-        except AttributeError:
-            config = {}
-        if not isinstance(config, Mapping):
-            self._config_valid = False
+        searx_settings = cast(_SettingsModule | None, getattr(searx_mod, "settings", None))
+        raw_config: object = searx_settings.get("serpapi", {}) if searx_settings is not None else {}
+
+        if not isinstance(raw_config, Mapping):
+            self.log.warning("SerpAPI plugin disabled: settings['serpapi'] must be a mapping")
+            self._runtime = None
             return False
-        return self.configure(config)
 
-    def configure(self, config: Mapping[str, Any]) -> bool:
-        """Apply SerpAPI options from the top-level SearXNG settings section."""
-        # Explicit settings win. The single-key env var accepts either one
-        # legacy key or a JSON-encoded array of keys.
-        self.api_keys = parse_api_keys(config.get("api_keys"))
-        if not self.api_keys:
-            self.api_keys = parse_api_key_value(config.get("api_key"))
-        if not self.api_keys:
-            self.api_keys = parse_api_key_value(os.environ.get("SERPAPI_API_KEY", ""))
-        self.api_key = self.api_keys[0] if self.api_keys else ""
-        with self._api_key_lock:
-            self._api_key_cursor = 0
-        self.backend = config.get("backend", BACKEND_AUTO) or BACKEND_AUTO
-        self.timeout = config.get("timeout", 10.0)
-        self.results_per_page = config.get("results_per_page")
-        self._config_valid = bool(self.api_keys and self._validate_config())
-        return self._config_valid
+        raw_map = cast(Mapping[object, object], raw_config)
+        typed_config: dict[str, object] = {str(k): v for k, v in raw_map.items()}
+        return self.configure(typed_config)
 
-    def post_search(self, request: Any, search: Any) -> list[dict[str, Any]]:
+    def configure(
+        self,
+        config: Mapping[str, object],
+        environ: Mapping[str, str] | None = None,
+        *,
+        http_get: HttpGet | None = None,
+    ) -> bool:
+        """Validate ``config`` and atomically activate or disable the plugin runtime."""
+        parsed = load_config(config, environ=environ, logger=self.log)
+        if parsed is None:
+            self._runtime = None
+            return False
+
+        key_ring = KeyRing(parsed.api_keys, cooldown_s=parsed.key_cooldown_s)
+        transport = _searx_http_get if http_get is None else http_get
+        client = SerpApiClient(parsed, key_ring, transport, logger=self.log)
+        self._runtime = _PluginRuntime(config=parsed, key_ring=key_ring, client=client)
+        return True
+
+    def post_search(self, request: object, search: object) -> list[object]:
         """Fetch SerpAPI results for the current SearXNG search query."""
-        if not self._config_valid or not self.api_key:
+        runtime = self._runtime
+        if runtime is None:
             return []
 
-        query = _search_query_value(search)
-        if not query or not query.strip():
+        result_container = getattr(search, "result_container", None)
+        if getattr(result_container, "redirect_url", None):
             return []
 
-        backend = self._backend_for_search(search)
-        pageno = _search_page_value(search)
-        try:
-            from searx.network import get, raise_for_httperror  # pyright: ignore[reportMissingImports]
-        except Exception:
+        search_request = _build_search_request(search, runtime.config)
+        if search_request is None:
             return []
 
-        for api_key in self._next_api_key_order():
-            try:
-                params = build_params(
-                    query=query,
-                    api_key=api_key,
-                    backend=backend,
-                    pageno=pageno,
-                    results_per_page=self.results_per_page,
-                )
-                response = _network_get(get, BASE_URL, params=params, timeout=self.timeout)
-                status_code = getattr(response, "status_code", 200)
-                if status_code in {401, 403, 429}:
-                    continue
+        results = runtime.client.search(search_request)
+        if result_container is not None:
+            result_container.paging = True
 
-                data = response.json()
-                if not isinstance(data, dict):
-                    return []
-                if "error" in data:
-                    if _retryable_key_error(status_code, data):
-                        continue
-                    return []
+        if results:
+            _ensure_plugin_score_metric(self.id)
 
-                raise_for_httperror(response)
-                results = parse_results(data, backend)
-                if results:
-                    _ensure_plugin_score_metric(self.id)
-                return results
-            except Exception:
-                return []
-        return []
-
-    def _backend_for_search(self, search: Any) -> str:
-        if self.backend != BACKEND_AUTO:
-            return self.backend
-
-        search_query = getattr(search, "search_query", None)
-        categories = getattr(search_query, "categories", ())
-        if isinstance(categories, str):
-            categories = (categories,)
-        try:
-            if "images" in categories:
-                return BACKEND_GOOGLE_IMAGES
-        except TypeError:
-            pass
-        return BACKEND_GOOGLE
-
-    def _next_api_key_order(self) -> list[str]:
-        """Rotate the first key per query and order the remaining fallbacks."""
-        with self._api_key_lock:
-            count = len(self.api_keys)
-            if not count:
-                return []
-            first = self._api_key_cursor % count
-            self._api_key_cursor = (first + 1) % count
-            return [self.api_keys[(first + offset) % count] for offset in range(count)]
-
-    def _validate_config(self) -> bool:
-        try:
-            self.backend = str(self.backend)
-            if self.backend != BACKEND_AUTO:
-                self.backend = validate_backend(self.backend)
-            if self.results_per_page in (None, 0, "0"):
-                self.results_per_page = None
-            else:
-                self.results_per_page = default_results_per_page(BACKEND_GOOGLE, self.results_per_page)
-            self.timeout = float(self.timeout)
-        except (TypeError, ValueError):
-            return False
-
-        if self.timeout <= 0:
-            return False
-        return True
+        return _to_searx_results(results)
 
 
-def _network_get(get_func: Any, url: str, params: dict[str, Any], timeout: float) -> Any:
-    """Call SearXNG's network.get across compatible signatures."""
+def _searx_http_get(
+    url: str,
+    *,
+    params: Mapping[str, str | int],
+    timeout: float,
+) -> HttpResponse:
+    network_mod = importlib.import_module("searx.network")
+    network_get = cast(Callable[..., HttpResponse], network_mod.get)
+
     try:
-        return get_func(url, params=params, timeout=timeout, raise_for_httperror=False)
-    except TypeError:
-        return get_func(url, params=params, timeout=timeout)
-
-
-def _retryable_key_error(status_code: int, data: dict[str, Any]) -> bool:
-    """Identify API responses for which another key may succeed."""
-    if status_code in {401, 403, 429}:
-        return True
-    error = data.get("error")
-    if not isinstance(error, str):
-        return False
-    error = error.casefold()
-    return any(
-        marker in error
-        for marker in (
-            "api key",
-            "api_key",
-            "invalid key",
-            "unauthorized",
-            "authentication",
-            "quota",
-            "rate limit",
-            "too many requests",
-            "run out of searches",
-            "searches limit",
-            "search limit",
-            "monthly limit",
+        return network_get(
+            url,
+            params=dict(params),
+            timeout=timeout,
+            raise_for_httperror=False,
         )
-    )
+    except TypeError:
+        return network_get(
+            url,
+            params=dict(params),
+            timeout=timeout,
+        )
 
 
 def _ensure_plugin_score_metric(plugin_id: str) -> None:
-    """Register the score counter used by SearXNG for plugin-added results.
+    """Register the score counter SearXNG expects for ``plugin: <id>`` results."""
+    try:
+        searx_mod = importlib.import_module("searx")
+    except ImportError:
+        return
 
-    SearXNG initializes score counters for search engines, but post-search
-    plugin results use an engine label like ``plugin: serpapi``. Without this
-    extra counter, ResultContainer.close() raises KeyError while scoring and
-    the entire search response fails.
-    """
-    from searx import metrics  # pyright: ignore[reportMissingImports]
+    metrics = cast(_MetricsModule | None, getattr(searx_mod, "metrics", None))
+    if metrics is None or metrics.counter_storage is None:
+        return
 
     labels = ("engine", f"plugin: {plugin_id}", "score")
-    try:
-        metrics.counter(*labels)
-    except KeyError:
-        metrics.counter_storage.configure(*labels)
+    with _METRICS_LOCK:
+        try:
+            metrics.counter(*labels)
+        except KeyError:
+            metrics.counter_storage.configure(*labels)
 
 
-def _search_query_value(search: Any) -> str:
+def _build_search_request(search: object, config: SerpApiConfig) -> SearchRequest | None:
     search_query = getattr(search, "search_query", None)
-    query = getattr(search_query, "query", "")
-    if query is None:
-        return ""
-    return str(query)
+    if search_query is None:
+        return None
+
+    raw_query = getattr(search_query, "query", None)
+    if not isinstance(raw_query, str) or not raw_query.strip():
+        return None
+
+    categories = _extract_categories(search_query)
+    backend = config.backend.resolve(categories)
+    pageno = _extract_pageno(search_query)
+    safesearch = _extract_safesearch(search_query) if config.safe_search else None
+    time_range = _extract_time_range(search_query)
+    hl, gl = _extract_locale(search_query, config)
+
+    return SearchRequest(
+        query=raw_query.strip(),
+        backend=backend,
+        pageno=pageno,
+        results_per_page=config.results_per_page,
+        safesearch=safesearch,
+        time_range=time_range,
+        hl=hl,
+        gl=gl,
+    )
 
 
-def _search_page_value(search: Any) -> int:
-    search_query = getattr(search, "search_query", None)
-    pageno = getattr(search_query, "pageno", 1)
+def _extract_categories(search_query: object) -> tuple[str, ...]:
+    categories = getattr(search_query, "categories", ())
+    if isinstance(categories, str):
+        return (categories,)
+    if isinstance(categories, Iterable):
+        items = cast(Iterable[object], categories)
+        return tuple(str(cat) for cat in items)
+    return ()
+
+
+def _extract_pageno(search_query: object) -> int:
+    raw = getattr(search_query, "pageno", 1)
+    if isinstance(raw, bool) or not isinstance(raw, (int, str)):
+        return 1
     try:
-        page = int(pageno)
-    except (TypeError, ValueError):
+        page = int(raw)
+    except ValueError:
         return 1
     return max(page, 1)
+
+
+def _extract_safesearch(search_query: object) -> SafeSearch | None:
+    raw = getattr(search_query, "safesearch", None)
+    if raw is None or isinstance(raw, bool) or not isinstance(raw, (int, str)):
+        return None
+    try:
+        return SafeSearch(int(raw))
+    except ValueError:
+        return None
+
+
+def _extract_time_range(search_query: object) -> TimeRange | None:
+    raw = getattr(search_query, "time_range", None)
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        return TimeRange(raw)
+    except ValueError:
+        return None
+
+
+def _extract_locale(search_query: object, config: SerpApiConfig) -> tuple[str, str]:
+    raw_lang = getattr(search_query, "lang", "")
+    lang = raw_lang.strip().lower().replace("_", "-") if isinstance(raw_lang, str) else ""
+
+    if not lang or lang in {"all", "auto"}:
+        return config.language, config.country
+
+    parts = lang.split("-")
+    hl = lang if lang in _REGIONAL_HL else parts[0]
+    gl = config.country
+    if len(parts) > 1 and len(parts[1]) == 2 and parts[1].isascii() and parts[1].isalpha():
+        gl = parts[1]
+    return hl, gl
+
+
+def _to_searx_results(results: list[SearchResult]) -> list[object]:
+    if not results:
+        return []
+
+    try:
+        result_types = importlib.import_module("searx.result_types")
+    except ImportError:
+        return [_result_to_dict(item) for item in results]
+
+    image_cls = cast(Callable[..., object], result_types.Image)
+    main_cls = cast(Callable[..., object], result_types.MainResult)
+
+    converted: list[object] = []
+    for item in results:
+        if isinstance(item, ImageResult):
+            converted.append(
+                image_cls(
+                    url=item.url,
+                    title=item.title,
+                    img_src=item.img_src,
+                    thumbnail_src=item.thumbnail_src,
+                    source=item.source,
+                    resolution=item.resolution,
+                )
+            )
+        else:
+            converted.append(
+                main_cls(
+                    url=item.url,
+                    title=item.title,
+                    content=item.content,
+                )
+            )
+    return converted
+
+
+def _result_to_dict(item: SearchResult) -> dict[str, str]:
+    if isinstance(item, WebResult):
+        return {
+            "url": item.url,
+            "title": item.title,
+            "content": item.content,
+        }
+    result: dict[str, str] = {
+        "template": "images.html",
+        "url": item.url,
+        "title": item.title,
+        "img_src": item.img_src,
+        "thumbnail_src": item.thumbnail_src,
+        "source": item.source,
+    }
+    if item.resolution:
+        result["resolution"] = item.resolution
+    return result
