@@ -2619,6 +2619,8 @@ engines:
     categories: [general, web]
     brave_category: search
     # brave_spellcheck: true
+    # Disabled: Brave Search HTML now uses /go/v1/ URL cloaking.
+    disabled: true
 
   - name: brave.images
     engine: brave
@@ -2626,6 +2628,7 @@ engines:
     shortcut: brimg
     categories: [images, web]
     brave_category: images
+    disabled: true
 
   - name: brave.videos
     engine: brave
@@ -2633,6 +2636,7 @@ engines:
     shortcut: brvid
     categories: [videos, web]
     brave_category: videos
+    disabled: true
 
   - name: brave.news
     engine: brave
@@ -2640,6 +2644,7 @@ engines:
     shortcut: brnews
     categories: news
     brave_category: news
+    disabled: true
 
   # - name: brave.goggles
   #   engine: brave
