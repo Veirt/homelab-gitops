@@ -543,7 +543,7 @@ engines:
   - name: bing images
     engine: bing_images
     shortcut: bii
-    weight: 2
+    weight: 0.5
 
   - name: bing news
     engine: bing_news
@@ -817,6 +817,7 @@ engines:
     ddg_category: images
     shortcut: ddi
     weight: 1
+    disabled: true
 
   - name: duckduckgo videos
     engine: duckduckgo_extra
@@ -1055,6 +1056,7 @@ engines:
     engine: google_images
     shortcut: goi
     weight: 3
+    disabled: true
 
   - name: google news
     engine: google_news
@@ -2024,6 +2026,7 @@ engines:
     startpage_categ: images
     categories: [images, web]
     shortcut: spi
+    disabled: true
 
   - name: steam
     engine: steam
