@@ -23,8 +23,6 @@ in
     environment.etc."containers/systemd/searxng.container".text =
       builtins.replaceStrings [ "@LISTEN_ADDRESS@" ] [ cfg.listenAddress ]
         (builtins.readFile ./searxng.container);
-    environment.etc."searxng/settings.yml".source = ./settings.yml;
-    environment.etc."searxng/uwsgi.ini".source = ./uwsgi.ini;
     environment.etc."searxng/searxng_serpapi".source = "${searxngSerpapiSrc}/src/searxng_serpapi";
   };
 }

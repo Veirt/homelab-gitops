@@ -9,11 +9,10 @@ Image=ghcr.io/searxng/searxng:2026.11.11-248b8ffc0
 User=1000:1000
 ContainerName=searxng
 EnvironmentFile=/var/lib/searxng/searxng.env
-Environment=PYTHONPATH=/etc/searxng
+Environment=PYTHONPATH=/opt/searxng-plugins
 Environment=FORCE_OWNERSHIP=false
-Volume=/etc/searxng/settings.yml:/etc/searxng/settings.yml:ro
-Volume=/etc/searxng/uwsgi.ini:/etc/searxng/uwsgi.ini:ro
-Volume=/etc/searxng/searxng_serpapi:/etc/searxng/searxng_serpapi:ro
+Volume=/var/lib/searxng/config:/etc/searxng
+Volume=/etc/searxng/searxng_serpapi:/opt/searxng-plugins/searxng_serpapi:ro
 PublishPort=@LISTEN_ADDRESS@:18888:8080
 Pull=newer
 LogDriver=journald
