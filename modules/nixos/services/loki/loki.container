@@ -5,7 +5,7 @@ After=network-online.target
 RequiresMountsFor=/var/lib/loki
 
 [Container]
-Image=docker.io/grafana/loki:3.7.10
+Image=docker.io/grafana/loki:3.7.11
 User=1000:1000
 ContainerName=loki
 Exec=-config.file=/etc/loki/config.yaml
