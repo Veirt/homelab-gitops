@@ -5,13 +5,12 @@
   documentation = "https://github.com/HKUDS/DeepTutor";
   enableDescription = "the DeepTutor Podman Quadlet";
   image = "ghcr.io/hkuds/deeptutor:1.7.4";
-  listenAddressDescription = "Host address on which the DeepTutor frontend publishes port 3782.";
   requiresMountsFor = [ "/var/lib/deeptutor/data" ];
-  memory = {
-    high = "768M";
-    max = "1280M";
-    swap = "512M";
-  };
+  memory = [
+    "768M"
+    "1280M"
+    "512M"
+  ];
   timeoutStartSec = 180;
   persistencePaths = [ "/var/lib/deeptutor" ];
   containerConfig = cfg: {

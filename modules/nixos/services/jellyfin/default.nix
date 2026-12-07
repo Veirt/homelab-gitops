@@ -88,21 +88,15 @@ in
         DOTNET_GCHeapHardLimit = "0x30000000";
         MALLOC_ARENA_MAX = "2";
       };
-      serviceConfig =
-        homelabLib.memorySlice {
-          high = "768M";
-          max = "1280M";
-          swap = "512M";
-        }
-        // {
-          SupplementaryGroups = [
-            "render"
-            "video"
-          ];
-          PrivateUsers = lib.mkForce false;
-          BindReadOnlyPaths = lib.mkIf cfg.mediaReadOnly cfg.mediaMounts;
-          BindPaths = lib.mkIf (!cfg.mediaReadOnly) cfg.mediaMounts;
-        };
+      serviceConfig = homelabLib.memorySlice "768M" "1280M" "512M" // {
+        SupplementaryGroups = [
+          "render"
+          "video"
+        ];
+        PrivateUsers = lib.mkForce false;
+        BindReadOnlyPaths = lib.mkIf cfg.mediaReadOnly cfg.mediaMounts;
+        BindPaths = lib.mkIf (!cfg.mediaReadOnly) cfg.mediaMounts;
+      };
     };
 
     # Preserve the library database, users, and service configuration. The

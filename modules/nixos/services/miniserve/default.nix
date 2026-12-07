@@ -45,11 +45,7 @@ in
 
       serviceConfig =
         homelabLib.hardenedServiceConfig
-        // homelabLib.memorySlice {
-          high = "48M";
-          max = "64M";
-          swap = "32M";
-        }
+        // homelabLib.memorySlice "48M" "64M" "32M"
         // {
           ExecStart = "${pkgs.miniserve}/bin/miniserve --interfaces ${cfg.listenAddress} --port ${toString cfg.port} ${cfg.shareDirectory}";
           User = "miniserve";

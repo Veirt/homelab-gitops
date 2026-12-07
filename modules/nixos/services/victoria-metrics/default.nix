@@ -5,9 +5,7 @@
   description = "VictoriaMetrics single-node time-series database";
   enableDescription = "the VictoriaMetrics Podman Quadlet";
   image = "docker.io/victoriametrics/victoria-metrics:v1.157.0";
-  listenAddressDescription = "Host address on which VictoriaMetrics publishes port 8428.";
   hasNetwork = true;
-  networkDescription = "Optional Podman Quadlet network unit for VictoriaMetrics.";
   extraOptions = {
     scrapeConfigFile = lib.mkOption {
       type = lib.types.nullOr lib.types.path;
@@ -26,11 +24,11 @@
     };
   };
   requiresMountsFor = [ "/var/lib/victoria-metrics" ];
-  memory = {
-    high = "384M";
-    max = "640M";
-    swap = "256M";
-  };
+  memory = [
+    "384M"
+    "640M"
+    "256M"
+  ];
   persistencePaths = [ "/var/lib/victoria-metrics" ];
   containerConfig = cfg: {
     exec = [

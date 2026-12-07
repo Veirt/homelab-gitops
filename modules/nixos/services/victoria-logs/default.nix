@@ -5,9 +5,7 @@
   description = "VictoriaLogs single-node log database";
   enableDescription = "the VictoriaLogs Podman Quadlet";
   image = "docker.io/victoriametrics/victoria-logs:v1.55.0";
-  listenAddressDescription = "Host address on which VictoriaLogs publishes port 9428.";
   hasNetwork = true;
-  networkDescription = "Optional Podman Quadlet network unit for VictoriaLogs.";
   extraOptions = {
     retentionPeriod = lib.mkOption {
       type = lib.types.str;
@@ -26,11 +24,6 @@
     };
   };
   requiresMountsFor = [ "/var/lib/victoria-logs" ];
-  memory = {
-    high = "128M";
-    max = "256M";
-    swap = "128M";
-  };
   persistencePaths = [ "/var/lib/victoria-logs" ];
   containerConfig = cfg: {
     exec = [

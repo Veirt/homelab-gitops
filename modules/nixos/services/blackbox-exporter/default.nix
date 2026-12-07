@@ -6,9 +6,7 @@
   enableDescription = "the Blackbox Exporter Podman Quadlet";
   image = "ghcr.io/prometheus/blackbox-exporter:v0.29.1";
   listenAddressDefault = ":9115";
-  listenAddressDescription = "Address on which Blackbox Exporter listens inside its container.";
   hasNetwork = true;
-  networkDescription = "Optional Podman Quadlet network unit for Blackbox Exporter.";
   extraOptions = {
     ipAddress = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -26,11 +24,11 @@
       description = "Blackbox Exporter module configuration file.";
     };
   };
-  memory = {
-    high = "64M";
-    max = "128M";
-    swap = "64M";
-  };
+  memory = [
+    "64M"
+    "128M"
+    "64M"
+  ];
   containerConfig = cfg: {
     ip = cfg.ipAddress;
     dns = lib.optional (cfg.dnsServer != null) cfg.dnsServer;

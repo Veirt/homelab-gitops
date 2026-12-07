@@ -7,6 +7,12 @@
 let
   cfg = config.homelab.services.grafana;
   homelabLib = import ../../../../lib { inherit lib; };
+  inherit (lib) types mkOption optionalAttrs;
+  opt =
+    type: default: description:
+    mkOption { inherit type default description; };
+  strOpt = opt types.str;
+  nullStrOpt = opt (types.nullOr types.str) null;
 
   dashboardDirectory =
     if cfg.dashboards == { } then
@@ -22,173 +28,85 @@ let
         )}
       '';
 
+  mkDatasource =
+    name: type: uid: url: extra:
+    {
+      inherit
+        name
+        type
+        uid
+        url
+        ;
+      access = "proxy";
+      editable = false;
+      version = 1;
+    }
+    // extra;
+
   datasourcesConfig = {
     apiVersion = 1;
     prune = true;
     datasources = [
-      {
-        name = "prometheus";
-        type = "prometheus";
-        uid = "cec75o5s6dkowe";
-        access = "proxy";
-        url = cfg.prometheusUrl;
-        isDefault = false;
-        editable = false;
-        version = 1;
-      }
-      {
-        name = "victoriametrics-metrics-datasource";
-        type = "prometheus";
-        uid = "bec75ss62w2rkc";
-        access = "proxy";
-        url = cfg.victoriaMetricsUrl;
-        isDefault = true;
-        editable = false;
-        version = 1;
-      }
+      (mkDatasource "prometheus" "prometheus" "cec75o5s6dkowe" cfg.prometheusUrl { isDefault = false; })
+      (mkDatasource "victoriametrics-metrics-datasource" "prometheus" "bec75ss62w2rkc"
+        cfg.victoriaMetricsUrl
+        { isDefault = true; }
+      )
     ]
-    ++ lib.optional (cfg.lokiUrl != null) {
-      name = "loki";
-      type = "loki";
-      uid = "aey67hf9as6wwa";
-      access = "proxy";
-      url = cfg.lokiUrl;
-      editable = false;
-      version = 1;
-    }
-    ++ lib.optional (cfg.victoriaLogsUrl != null) {
-      name = "victorialogs";
-      type = "victoriametrics-logs-datasource";
-      uid = cfg.victoriaLogsUid;
-      access = "proxy";
-      url = cfg.victoriaLogsUrl;
-      editable = false;
-      version = 1;
-    }
-    ++ lib.optional (cfg.pyroscopeUrl != null) {
-      name = "pyroscope";
-      type = "grafana-pyroscope-datasource";
-      uid = cfg.pyroscopeUid;
-      access = "proxy";
-      url = cfg.pyroscopeUrl;
-      editable = false;
-      version = 1;
-    };
+    ++ lib.optional (cfg.lokiUrl != null) (mkDatasource "loki" "loki" "aey67hf9as6wwa" cfg.lokiUrl { })
+    ++ lib.optional (cfg.victoriaLogsUrl != null) (
+      mkDatasource "victorialogs" "victoriametrics-logs-datasource" cfg.victoriaLogsUid
+        cfg.victoriaLogsUrl
+        { }
+    )
+    ++ lib.optional (cfg.pyroscopeUrl != null) (
+      mkDatasource "pyroscope" "grafana-pyroscope-datasource" cfg.pyroscopeUid cfg.pyroscopeUrl { }
+    );
   };
+
+  hasDashboards = dashboardDirectory != null;
+  unitDeps = [ "network-online.target" ] ++ lib.optional hasDashboards "grafana-dashboards.service";
 in
 {
   options.homelab.services.grafana = {
     enable = lib.mkEnableOption "the Grafana Podman Quadlet";
-
-    listenAddress = lib.mkOption {
-      type = lib.types.str;
-      default = "127.0.0.1";
-      description = "Host address on which Grafana publishes port 3000.";
-    };
-
-    domain = lib.mkOption {
-      type = lib.types.str;
-      default = "localhost";
-      description = "External hostname configured in Grafana.";
-    };
-
-    rootUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "http://localhost:3000/";
-      description = "External URL configured in Grafana.";
-    };
-
-    prometheusUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "http://127.0.0.1:9090";
-      description = "URL for the Prometheus-compatible scrape service.";
-    };
-
-    victoriaMetricsUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "http://127.0.0.1:8428";
-      description = "URL for VictoriaMetrics.";
-    };
-
-    lokiUrl = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = "http://127.0.0.1:3100";
-      description = "Optional URL for Loki.";
-    };
-
-    victoriaLogsUrl = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "Optional URL for VictoriaLogs.";
-    };
-
-    victoriaLogsUid = lib.mkOption {
-      type = lib.types.str;
-      default = "victorialogs";
-      description = "Grafana datasource UID for VictoriaLogs.";
-    };
-
-    pyroscopeUrl = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "Optional URL for Grafana Pyroscope.";
-    };
-
-    pyroscopeUid = lib.mkOption {
-      type = lib.types.str;
-      default = "pyroscope";
-      description = "Grafana datasource UID for Pyroscope.";
-    };
-
-    environmentFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      description = "Optional environment file passed to the Grafana container.";
-    };
-
-    installPlugins = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = lib.optional (cfg.victoriaLogsUrl != null) "victoriametrics-logs-datasource";
-      description = "Grafana plugins to install via GF_INSTALL_PLUGINS.";
-    };
-
-    disablePlugins = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [
-        "cloudwatch"
-        "elasticsearch"
-        "mssql"
-        "mysql"
-        "opentsdb"
-        "stackdriver"
-        "jaeger"
-        "tempo"
-        "zipkin"
-        "influxdb"
-      ];
-      description = "Bundled or installed Grafana plugin IDs to disable via GF_PLUGINS_DISABLE_PLUGINS.";
-    };
-
-    goMemLimit = lib.mkOption {
-      type = lib.types.str;
-      default = "384MiB";
-      description = "Go soft memory limit (GOMEMLIMIT) for Grafana.";
-    };
-
-    dashboards = lib.mkOption {
-      type = lib.types.attrsOf lib.types.path;
-      default = { };
-      description = ''
-        Dashboard JSON files keyed by paths relative to the provisioned dashboard
-        root. Directory names become Grafana folders.
-      '';
-    };
+    listenAddress = strOpt "127.0.0.1" "Host address on which Grafana publishes port 3000.";
+    domain = strOpt "localhost" "External hostname configured in Grafana.";
+    rootUrl = strOpt "http://localhost:3000/" "External URL configured in Grafana.";
+    prometheusUrl = strOpt "http://127.0.0.1:9090" "URL for the Prometheus-compatible scrape service.";
+    victoriaMetricsUrl = strOpt "http://127.0.0.1:8428" "URL for VictoriaMetrics.";
+    lokiUrl = opt (types.nullOr types.str) "http://127.0.0.1:3100" "Optional URL for Loki.";
+    victoriaLogsUrl = nullStrOpt "Optional URL for VictoriaLogs.";
+    victoriaLogsUid = strOpt "victorialogs" "Grafana datasource UID for VictoriaLogs.";
+    pyroscopeUrl = nullStrOpt "Optional URL for Grafana Pyroscope.";
+    pyroscopeUid = strOpt "pyroscope" "Grafana datasource UID for Pyroscope.";
+    environmentFile = nullStrOpt "Optional environment file passed to the Grafana container.";
+    installPlugins = opt (types.listOf types.str) (lib.optional (
+      cfg.victoriaLogsUrl != null
+    ) "victoriametrics-logs-datasource") "Grafana plugins to install via GF_INSTALL_PLUGINS.";
+    disablePlugins = opt (types.listOf types.str) [
+      "cloudwatch"
+      "elasticsearch"
+      "mssql"
+      "mysql"
+      "opentsdb"
+      "stackdriver"
+      "jaeger"
+      "tempo"
+      "zipkin"
+      "influxdb"
+    ] "Bundled or installed Grafana plugin IDs to disable via GF_PLUGINS_DISABLE_PLUGINS.";
+    goMemLimit = strOpt "384MiB" "Go soft memory limit (GOMEMLIMIT) for Grafana.";
+    dashboards = opt (types.attrsOf types.path) { } ''
+      Dashboard JSON files keyed by paths relative to the provisioned dashboard
+      root. Directory names become Grafana folders.
+    '';
   };
 
   config = lib.mkIf cfg.enable {
     # Keep the mounted directory stable; Grafana polls it while this service
     # refreshes the files from the immutable Nix bundle.
-    systemd.services.grafana-dashboards = lib.mkIf (dashboardDirectory != null) {
+    systemd.services.grafana-dashboards = lib.mkIf hasDashboards {
       description = "Sync Grafana dashboards from the Nix store";
       wantedBy = [ "multi-user.target" ];
       before = [ "grafana.service" ];
@@ -206,14 +124,8 @@ in
     virtualisation.quadlet.containers.grafana = {
       unitConfig = {
         Description = "Grafana dashboards and data visualization";
-        Wants = [
-          "network-online.target"
-        ]
-        ++ lib.optional (dashboardDirectory != null) "grafana-dashboards.service";
-        After = [
-          "network-online.target"
-        ]
-        ++ lib.optional (dashboardDirectory != null) "grafana-dashboards.service";
+        Wants = unitDeps;
+        After = unitDeps;
         RequiresMountsFor = [ "/var/lib/grafana" ];
       };
 
@@ -229,10 +141,10 @@ in
           GF_AUTH_ANONYMOUS_ENABLED = "false";
           GOMEMLIMIT = cfg.goMemLimit;
         }
-        // lib.optionalAttrs (cfg.installPlugins != [ ]) {
+        // optionalAttrs (cfg.installPlugins != [ ]) {
           GF_INSTALL_PLUGINS = lib.concatStringsSep "," cfg.installPlugins;
         }
-        // lib.optionalAttrs (cfg.disablePlugins != [ ]) {
+        // optionalAttrs (cfg.disablePlugins != [ ]) {
           GF_PLUGINS_DISABLE_PLUGINS = lib.concatStringsSep "," cfg.disablePlugins;
         };
         environmentFiles = lib.optional (cfg.environmentFile != null) cfg.environmentFile;
@@ -241,28 +153,22 @@ in
           "/etc/grafana/provisioning/datasources/homelab.yaml:/etc/grafana/provisioning/datasources/homelab.yaml:ro"
           "/etc/grafana/provisioning/dashboards/homelab.yaml:/etc/grafana/provisioning/dashboards/homelab.yaml:ro"
         ]
-        ++ lib.optional (dashboardDirectory != null) "/run/grafana-dashboards:/etc/grafana/dashboards:ro";
+        ++ lib.optional hasDashboards "/run/grafana-dashboards:/etc/grafana/dashboards:ro";
         publishPorts = [ "${cfg.listenAddress}:3000:3000" ];
       };
 
-      serviceConfig =
-        homelabLib.memorySlice {
-          high = "512M";
-          max = "768M";
-          swap = "256M";
-        }
-        // {
-          Restart = "on-failure";
-          RestartSec = 5;
-          TimeoutStartSec = 120;
-        };
+      serviceConfig = homelabLib.memorySlice "512M" "768M" "256M" // {
+        Restart = "on-failure";
+        RestartSec = 5;
+        TimeoutStartSec = 120;
+      };
     };
 
     environment.etc = {
       "grafana/provisioning/datasources/homelab.yaml".text = lib.generators.toYAML { } datasourcesConfig;
       "grafana/provisioning/dashboards/homelab.yaml".source = ./dashboards.yaml;
     }
-    // lib.optionalAttrs (dashboardDirectory != null) {
+    // optionalAttrs hasDashboards {
       "grafana/dashboards".source = dashboardDirectory;
     };
 

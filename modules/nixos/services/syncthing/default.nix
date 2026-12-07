@@ -79,11 +79,7 @@ in
 
     systemd.services.syncthing = {
       environment.GOMEMLIMIT = cfg.goMemLimit;
-      serviceConfig = homelabLib.memorySlice {
-        high = "384M";
-        max = "768M";
-        swap = "256M";
-      };
+      serviceConfig = homelabLib.memorySlice "384M" "768M" "256M";
     };
 
     # This includes Syncthing's identity/config and its local index. Folder

@@ -18,14 +18,13 @@ homelabLib.mkQuadletService {
   description = "SearXNG metasearch engine";
   enableDescription = "the SearXNG Podman Quadlet";
   image = "ghcr.io/searxng/searxng:2026.11.11-248b8ffc0";
-  listenAddressDescription = "Host address on which the SearXNG container publishes port 18888.";
   hasEnvironmentFile = true;
   requiresMountsFor = [ "/var/lib/searxng" ];
-  memory = {
-    high = "256M";
-    max = "512M";
-    swap = "256M";
-  };
+  memory = [
+    "256M"
+    "512M"
+    "256M"
+  ];
   persistencePaths = [ "/var/lib/searxng" ];
   containerConfig = cfg: {
     pull = "missing";

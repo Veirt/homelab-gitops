@@ -42,11 +42,7 @@ in
 
     systemd.services.ntfy-sh = {
       environment.GOMEMLIMIT = cfg.goMemLimit;
-      serviceConfig = homelabLib.memorySlice {
-        high = "128M";
-        max = "256M";
-        swap = "128M";
-      };
+      serviceConfig = homelabLib.memorySlice "128M" "256M" "128M";
     };
 
     homelab.persistence.paths = [ "/var/lib/ntfy-sh" ];

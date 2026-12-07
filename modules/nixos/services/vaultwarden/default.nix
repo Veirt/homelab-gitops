@@ -4,18 +4,12 @@
   description = "Vaultwarden password manager";
   enableDescription = "the Vaultwarden Podman Quadlet";
   image = "docker.io/vaultwarden/server:1.37.5";
-  listenAddressDescription = "Host address on which Vaultwarden publishes port 8222.";
   extraOptions.domain = lib.mkOption {
     type = lib.types.str;
     default = "https://localhost";
     description = "External HTTPS URL used by Vaultwarden.";
   };
   requiresMountsFor = [ "/var/lib/vaultwarden" ];
-  memory = {
-    high = "128M";
-    max = "256M";
-    swap = "128M";
-  };
   persistencePaths = [ "/var/lib/vaultwarden" ];
   containerConfig = cfg: {
     environments = {
