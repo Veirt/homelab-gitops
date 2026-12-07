@@ -79,8 +79,17 @@ in
 
     systemd.services.jellyfin = {
       unitConfig.RequiresMountsFor = cfg.requiresMountsFor;
+      environment = {
+        DOTNET_gcServer = "0";
+        DOTNET_EnableDiagnostics = "0";
+        DOTNET_GCHeapHardLimit = "0x30000000";
+        MALLOC_ARENA_MAX = "2";
+      };
       serviceConfig = {
         Slice = "apps.slice";
+        MemoryHigh = "768M";
+        MemoryMax = "1280M";
+        MemorySwapMax = "512M";
         BindReadOnlyPaths = lib.mkIf cfg.mediaReadOnly cfg.mediaMounts;
         BindPaths = lib.mkIf (!cfg.mediaReadOnly) cfg.mediaMounts;
       };

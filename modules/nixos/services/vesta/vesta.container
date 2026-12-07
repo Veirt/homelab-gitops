@@ -14,11 +14,14 @@ Environment=VESTA_COOKIE_SECURE=true
 Environment=VESTA_PLUGINS=/data/plugins
 Environment=TZ=@TIME_ZONE@
 PublishPort=@LISTEN_ADDRESS@:@PORT@:3000
-Pull=newer
+Pull=missing
 LogDriver=journald
 
 [Service]
 Slice=apps.slice
+MemoryHigh=128M
+MemoryMax=256M
+MemorySwapMax=128M
 Restart=on-failure
 RestartSec=10
 TimeoutStartSec=120

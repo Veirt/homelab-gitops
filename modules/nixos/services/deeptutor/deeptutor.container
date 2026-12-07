@@ -14,6 +14,8 @@ Volume=/var/lib/deeptutor/data/user/workspace:/workspace
 Environment=TZ=UTC
 Environment=DEEPTUTOR_WORKSPACE_ROOT=/workspace
 Environment=DEEPTUTOR_WORKSPACE_ALLOWED_ROOTS=/workspace
+Environment=MALLOC_ARENA_MAX=2
+Environment=NODE_OPTIONS=--max-old-space-size=384
 ReadOnly=true
 Tmpfs=/tmp:size=512m,mode=1777
 Tmpfs=/run:size=32m,mode=0755
@@ -23,15 +25,18 @@ Tmpfs=/root:size=16m,mode=0700
 Tmpfs=/home:size=16m,mode=0755
 PublishPort=@LISTEN_ADDRESS@:3782:3782
 HealthCmd=curl -fsS http://localhost:8001/health/ready
-HealthInterval=30s
+HealthInterval=120s
 HealthTimeout=10s
 HealthRetries=3
 HealthStartPeriod=60s
-Pull=newer
+Pull=missing
 LogDriver=journald
 
 [Service]
 Slice=apps.slice
+MemoryHigh=768M
+MemoryMax=1280M
+MemorySwapMax=512M
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=180

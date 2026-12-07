@@ -6,7 +6,7 @@ providers:
     disableDeletion: false
     editable: false
     allowUiUpdates: false
-    updateIntervalSeconds: 30
+    updateIntervalSeconds: 300
     options:
       path: /etc/grafana/dashboards
       foldersFromFilesStructure: true

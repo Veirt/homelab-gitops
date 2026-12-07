@@ -13,11 +13,14 @@ Environment=PGID=1000
 Environment=SB_RUNTIME_API=0
 Volume=/var/lib/silverbullet:/data
 PublishPort=@LISTEN_ADDRESS@:3001:3000
-Pull=newer
+Pull=missing
 LogDriver=journald
 
 [Service]
 Slice=apps.slice
+MemoryHigh=128M
+MemoryMax=256M
+MemorySwapMax=128M
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=120

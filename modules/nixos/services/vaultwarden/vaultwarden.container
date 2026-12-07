@@ -19,6 +19,9 @@ LogDriver=journald
 
 [Service]
 Slice=apps.slice
+MemoryHigh=128M
+MemoryMax=256M
+MemorySwapMax=128M
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=120

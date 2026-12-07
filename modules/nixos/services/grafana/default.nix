@@ -67,6 +67,12 @@ in
       description = "URL for Loki.";
     };
 
+    goMemLimit = lib.mkOption {
+      type = lib.types.str;
+      default = "384MiB";
+      description = "Go soft memory limit (GOMEMLIMIT) for Grafana.";
+    };
+
     dashboards = lib.mkOption {
       type = lib.types.attrsOf lib.types.path;
       default = { };
@@ -98,8 +104,22 @@ in
     environment.etc = {
       "containers/systemd/grafana.container".text =
         builtins.replaceStrings
-          [ "@LISTEN_ADDRESS@" "@SERVER_DOMAIN@" "@ROOT_URL@" "@DASHBOARD_VOLUME@" "@DASHBOARD_DEPENDENCY@" ]
-          [ cfg.listenAddress cfg.domain cfg.rootUrl dashboardVolume dashboardDependency ]
+          [
+            "@LISTEN_ADDRESS@"
+            "@SERVER_DOMAIN@"
+            "@ROOT_URL@"
+            "@GO_MEM_LIMIT@"
+            "@DASHBOARD_VOLUME@"
+            "@DASHBOARD_DEPENDENCY@"
+          ]
+          [
+            cfg.listenAddress
+            cfg.domain
+            cfg.rootUrl
+            cfg.goMemLimit
+            dashboardVolume
+            dashboardDependency
+          ]
           (builtins.readFile ./grafana.container);
 
       "grafana/provisioning/datasources/homelab.yaml".text =

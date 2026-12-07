@@ -56,7 +56,9 @@ in
         Slice = "apps.slice";
         Restart = "on-failure";
         RestartSec = "5s";
+        MemoryHigh = "48M";
         MemoryMax = "64M";
+        MemorySwapMax = "32M";
 
         NoNewPrivileges = true;
         PrivateDevices = true;

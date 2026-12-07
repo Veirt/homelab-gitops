@@ -23,6 +23,12 @@ in
       default = { };
       description = "Additional ntfy server settings, kept in the host configuration.";
     };
+
+    goMemLimit = lib.mkOption {
+      type = lib.types.str;
+      default = "128MiB";
+      description = "Go soft memory limit (GOMEMLIMIT) for ntfy.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -30,6 +36,16 @@ in
       enable = true;
       settings = cfg.settings // {
         listen-http = "${cfg.listenAddress}:${toString cfg.port}";
+      };
+    };
+
+    systemd.services.ntfy-sh = {
+      environment.GOMEMLIMIT = cfg.goMemLimit;
+      serviceConfig = {
+        Slice = "apps.slice";
+        MemoryHigh = "128M";
+        MemoryMax = "256M";
+        MemorySwapMax = "128M";
       };
     };
   };

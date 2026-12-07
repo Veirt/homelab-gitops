@@ -13,6 +13,7 @@ Environment=GF_PATHS_PROVISIONING=/etc/grafana/provisioning
 Environment=GF_SERVER_DOMAIN=@SERVER_DOMAIN@
 Environment=GF_SERVER_ROOT_URL=@ROOT_URL@
 Environment=GF_AUTH_ANONYMOUS_ENABLED=false
+Environment=GOMEMLIMIT=@GO_MEM_LIMIT@
 EnvironmentFile=/var/lib/grafana-admin.env
 Volume=/var/lib/grafana:/var/lib/grafana
 Volume=/etc/grafana/provisioning/datasources/homelab.yaml:/etc/grafana/provisioning/datasources/homelab.yaml:ro
@@ -23,6 +24,9 @@ LogDriver=journald
 
 [Service]
 Slice=apps.slice
+MemoryHigh=512M
+MemoryMax=768M
+MemorySwapMax=256M
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=120

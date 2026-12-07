@@ -11,14 +11,18 @@ ContainerName=searxng
 EnvironmentFile=/var/lib/searxng/searxng.env
 Environment=PYTHONPATH=/opt/searxng-plugins
 Environment=FORCE_OWNERSHIP=false
+Environment=MALLOC_ARENA_MAX=2
 Volume=/var/lib/searxng/config:/etc/searxng
 Volume=/etc/searxng/searxng_serpapi:/opt/searxng-plugins/searxng_serpapi:ro
 PublishPort=@LISTEN_ADDRESS@:18888:8080
-Pull=newer
+Pull=missing
 LogDriver=journald
 
 [Service]
 Slice=apps.slice
+MemoryHigh=256M
+MemoryMax=512M
+MemorySwapMax=256M
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=120

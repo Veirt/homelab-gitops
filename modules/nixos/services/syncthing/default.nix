@@ -53,6 +53,12 @@ in
       default = false;
       description = "Whether declarative folder definitions replace runtime state.";
     };
+
+    goMemLimit = lib.mkOption {
+      type = lib.types.str;
+      default = "256MiB";
+      description = "Go soft memory limit (GOMEMLIMIT) for Syncthing.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -70,7 +76,15 @@ in
         ;
     };
 
-    systemd.services.syncthing.serviceConfig.Slice = "apps.slice";
+    systemd.services.syncthing = {
+      environment.GOMEMLIMIT = cfg.goMemLimit;
+      serviceConfig = {
+        Slice = "apps.slice";
+        MemoryHigh = "384M";
+        MemoryMax = "768M";
+        MemorySwapMax = "256M";
+      };
+    };
 
     # This includes Syncthing's identity/config and its local index. Folder
     # contents outside dataDir remain the responsibility of their storage.

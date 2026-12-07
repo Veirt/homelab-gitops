@@ -52,7 +52,9 @@ in
         StateDirectoryMode = "0700";
         Restart = "on-failure";
         RestartSec = "5s";
+        MemoryHigh = "48M";
         MemoryMax = "64M";
+        MemorySwapMax = "32M";
 
         NoNewPrivileges = true;
         PrivateDevices = true;

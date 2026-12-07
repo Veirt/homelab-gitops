@@ -17,11 +17,19 @@ in
       default = 13000;
       description = "LAN port published for Wakapi.";
     };
+
+    goMemLimit = lib.mkOption {
+      type = lib.types.str;
+      default = "128MiB";
+      description = "Go soft memory limit (GOMEMLIMIT) for Wakapi.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
     environment.etc."containers/systemd/wakapi.container".text =
-      builtins.replaceStrings [ "@LISTEN_ADDRESS@" "@PORT@" ] [ cfg.listenAddress (toString cfg.port) ]
+      builtins.replaceStrings
+        [ "@LISTEN_ADDRESS@" "@PORT@" "@GO_MEM_LIMIT@" ]
+        [ cfg.listenAddress (toString cfg.port) cfg.goMemLimit ]
         (builtins.readFile ./wakapi.container);
 
     homelab.persistence.paths = [ "/var/lib/wakapi" ];
