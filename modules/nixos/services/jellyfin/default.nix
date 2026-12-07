@@ -90,6 +90,11 @@ in
         MemoryHigh = "768M";
         MemoryMax = "1280M";
         MemorySwapMax = "512M";
+        SupplementaryGroups = [
+          "render"
+          "video"
+        ];
+        PrivateUsers = lib.mkForce false;
         BindReadOnlyPaths = lib.mkIf cfg.mediaReadOnly cfg.mediaMounts;
         BindPaths = lib.mkIf (!cfg.mediaReadOnly) cfg.mediaMounts;
       };

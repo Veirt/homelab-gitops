@@ -62,15 +62,44 @@ in
     };
 
     lokiUrl = lib.mkOption {
-      type = lib.types.str;
+      type = lib.types.nullOr lib.types.str;
       default = "http://127.0.0.1:3100";
-      description = "URL for Loki.";
+      description = "Optional URL for Loki.";
+    };
+
+    victoriaLogsUrl = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Optional URL for VictoriaLogs.";
     };
 
     pyroscopeUrl = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
       description = "Optional URL for Grafana Pyroscope.";
+    };
+
+    installPlugins = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = lib.optional (cfg.victoriaLogsUrl != null) "victoriametrics-logs-datasource";
+      description = "Grafana plugins to install via GF_INSTALL_PLUGINS.";
+    };
+
+    disablePlugins = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "cloudwatch"
+        "elasticsearch"
+        "mssql"
+        "mysql"
+        "opentsdb"
+        "stackdriver"
+        "jaeger"
+        "tempo"
+        "zipkin"
+        "influxdb"
+      ];
+      description = "Bundled or installed Grafana plugin IDs to disable via GF_PLUGINS_DISABLE_PLUGINS.";
     };
 
     goMemLimit = lib.mkOption {
@@ -107,49 +136,79 @@ in
       };
     };
 
-    environment.etc = {
-      "containers/systemd/grafana.container".text =
-        builtins.replaceStrings
-          [
-            "@LISTEN_ADDRESS@"
-            "@SERVER_DOMAIN@"
-            "@ROOT_URL@"
-            "@GO_MEM_LIMIT@"
-            "@DASHBOARD_VOLUME@"
-            "@DASHBOARD_DEPENDENCY@"
-          ]
-          [
-            cfg.listenAddress
-            cfg.domain
-            cfg.rootUrl
-            cfg.goMemLimit
-            dashboardVolume
-            dashboardDependency
-          ]
-          (builtins.readFile ./grafana.container);
-
-      "grafana/provisioning/datasources/homelab.yaml".text =
-        (lib.removeSuffix "\n" (
+    environment.etc =
+      let
+        pluginEnv =
+          lib.optionalString (cfg.installPlugins != [ ]) (
+            "Environment=GF_INSTALL_PLUGINS=${lib.concatStringsSep "," cfg.installPlugins}\n"
+          )
+          + lib.optionalString (cfg.disablePlugins != [ ]) (
+            "Environment=GF_PLUGINS_DISABLE_PLUGINS=${lib.concatStringsSep "," cfg.disablePlugins}\n"
+          );
+      in
+      {
+        "containers/systemd/grafana.container".text =
           builtins.replaceStrings
-            [ "@PROMETHEUS_URL@" "@VICTORIA_METRICS_URL@" "@LOKI_URL@" ]
-            [ cfg.prometheusUrl cfg.victoriaMetricsUrl cfg.lokiUrl ]
-            (builtins.readFile ./datasources.yaml)
-        ))
-        + lib.optionalString (cfg.pyroscopeUrl != null) (
-          "\n  - name: pyroscope\n"
-          + "    type: grafana-pyroscope-datasource\n"
-          + "    uid: pyroscope-rhea\n"
-          + "    access: proxy\n"
-          + "    url: ${builtins.toJSON cfg.pyroscopeUrl}\n"
-          + "    editable: false\n"
-          + "    version: 1"
-        )
-        + "\n";
+            [
+              "@LISTEN_ADDRESS@"
+              "@SERVER_DOMAIN@"
+              "@ROOT_URL@"
+              "@GO_MEM_LIMIT@"
+              "@PLUGIN_ENV@"
+              "@DASHBOARD_VOLUME@"
+              "@DASHBOARD_DEPENDENCY@"
+            ]
+            [
+              cfg.listenAddress
+              cfg.domain
+              cfg.rootUrl
+              cfg.goMemLimit
+              pluginEnv
+              dashboardVolume
+              dashboardDependency
+            ]
+            (builtins.readFile ./grafana.container);
 
-      "grafana/provisioning/dashboards/homelab.yaml".source = ./dashboards.yaml;
-    }
-    // lib.optionalAttrs (dashboardDirectory != null) {
-      "grafana/dashboards".source = dashboardDirectory;
-    };
+        "grafana/provisioning/datasources/homelab.yaml".text =
+          (lib.removeSuffix "\n" (
+            builtins.replaceStrings
+              [ "@PROMETHEUS_URL@" "@VICTORIA_METRICS_URL@" ]
+              [ cfg.prometheusUrl cfg.victoriaMetricsUrl ]
+              (builtins.readFile ./datasources.yaml)
+          ))
+          + lib.optionalString (cfg.lokiUrl != null) (
+            "\n  - name: loki\n"
+            + "    type: loki\n"
+            + "    uid: aey67hf9as6wwa\n"
+            + "    access: proxy\n"
+            + "    url: ${builtins.toJSON cfg.lokiUrl}\n"
+            + "    editable: false\n"
+            + "    version: 1"
+          )
+          + lib.optionalString (cfg.victoriaLogsUrl != null) (
+            "\n  - name: victorialogs\n"
+            + "    type: victoriametrics-logs-datasource\n"
+            + "    uid: victorialogs-iris\n"
+            + "    access: proxy\n"
+            + "    url: ${builtins.toJSON cfg.victoriaLogsUrl}\n"
+            + "    editable: false\n"
+            + "    version: 1"
+          )
+          + lib.optionalString (cfg.pyroscopeUrl != null) (
+            "\n  - name: pyroscope\n"
+            + "    type: grafana-pyroscope-datasource\n"
+            + "    uid: pyroscope-rhea\n"
+            + "    access: proxy\n"
+            + "    url: ${builtins.toJSON cfg.pyroscopeUrl}\n"
+            + "    editable: false\n"
+            + "    version: 1"
+          )
+          + "\n";
+
+        "grafana/provisioning/dashboards/homelab.yaml".source = ./dashboards.yaml;
+      }
+      // lib.optionalAttrs (dashboardDirectory != null) {
+        "grafana/dashboards".source = dashboardDirectory;
+      };
   };
 }

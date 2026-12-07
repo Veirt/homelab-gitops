@@ -17,10 +17,3 @@ datasources:
     isDefault: true
     editable: false
     version: 1
-  - name: loki
-    type: loki
-    uid: aey67hf9as6wwa
-    access: proxy
-    url: "@LOKI_URL@"
-    editable: false
-    version: 1

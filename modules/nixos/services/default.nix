@@ -13,6 +13,7 @@
     ./silverbullet
     ./syncthing
     ./vaultwarden
+    ./victoria-logs
     ./victoria-metrics
     ./vesta
     ./wakapi

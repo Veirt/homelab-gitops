@@ -1,0 +1,27 @@
+[Unit]
+Description=VictoriaLogs single-node log database
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/var/lib/victoria-logs
+
+[Container]
+Image=docker.io/victoriametrics/victoria-logs:v1.55.0
+User=1000:1000
+ContainerName=victoria-logs
+@NETWORK@
+Exec=@EXEC_ARGS@
+Volume=/var/lib/victoria-logs:/victoria-logs-data
+PublishPort=@LISTEN_ADDRESS@:9428:9428
+LogDriver=journald
+
+[Service]
+Slice=apps.slice
+MemoryHigh=128M
+MemoryMax=256M
+MemorySwapMax=128M
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target
