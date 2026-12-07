@@ -1,6 +1,7 @@
 { config, lib, ... }:
 let
   cfg = config.homelab.services.ntfy;
+  homelabLib = import ../../../../lib { inherit lib; };
 in
 {
   options.homelab.services.ntfy = {
@@ -41,12 +42,13 @@ in
 
     systemd.services.ntfy-sh = {
       environment.GOMEMLIMIT = cfg.goMemLimit;
-      serviceConfig = {
-        Slice = "apps.slice";
-        MemoryHigh = "128M";
-        MemoryMax = "256M";
-        MemorySwapMax = "128M";
+      serviceConfig = homelabLib.memorySlice {
+        high = "128M";
+        max = "256M";
+        swap = "128M";
       };
     };
+
+    homelab.persistence.paths = [ "/var/lib/ntfy-sh" ];
   };
 }

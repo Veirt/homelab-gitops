@@ -1,6 +1,7 @@
 { config, lib, ... }:
 let
   cfg = config.homelab.services.syncthing;
+  homelabLib = import ../../../../lib { inherit lib; };
 in
 {
   options.homelab.services.syncthing = {
@@ -78,11 +79,10 @@ in
 
     systemd.services.syncthing = {
       environment.GOMEMLIMIT = cfg.goMemLimit;
-      serviceConfig = {
-        Slice = "apps.slice";
-        MemoryHigh = "384M";
-        MemoryMax = "768M";
-        MemorySwapMax = "256M";
+      serviceConfig = homelabLib.memorySlice {
+        high = "384M";
+        max = "768M";
+        swap = "256M";
       };
     };
 

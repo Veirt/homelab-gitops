@@ -6,12 +6,13 @@
 }:
 let
   cfg = config.homelab.services.miniserve;
+  homelabLib = import ../../../../lib { inherit lib; };
 in
 {
   options.homelab.services.miniserve = {
     enable = lib.mkEnableOption "the read-only Miniserve file server";
 
-    bindAddress = lib.mkOption {
+    listenAddress = lib.mkOption {
       type = lib.types.str;
       default = "127.0.0.1";
       description = "Address on which Miniserve listens.";
@@ -42,40 +43,24 @@ in
       description = "Loopback-only read-only Miniserve";
       wantedBy = [ "multi-user.target" ];
 
-      serviceConfig = {
-        ExecStart = "${pkgs.miniserve}/bin/miniserve --interfaces ${cfg.bindAddress} --port ${toString cfg.port} ${cfg.shareDirectory}";
-        User = "miniserve";
-        Group = "miniserve";
-        UMask = "0077";
-        Slice = "apps.slice";
-        StateDirectory = "miniserve";
-        StateDirectoryMode = "0700";
-        Restart = "on-failure";
-        RestartSec = "5s";
-        MemoryHigh = "48M";
-        MemoryMax = "64M";
-        MemorySwapMax = "32M";
-
-        NoNewPrivileges = true;
-        PrivateDevices = true;
-        PrivateTmp = true;
-        ProtectControlGroups = true;
-        ProtectHome = true;
-        ProtectKernelModules = true;
-        ProtectKernelTunables = true;
-        ProtectSystem = "strict";
-        ReadOnlyPaths = [ cfg.shareDirectory ];
-        RestrictAddressFamilies = [
-          "AF_UNIX"
-          "AF_INET"
-          "AF_INET6"
-        ];
-        RestrictRealtime = true;
-        RestrictSUIDSGID = true;
-        LockPersonality = true;
-        CapabilityBoundingSet = "";
-        AmbientCapabilities = "";
-      };
+      serviceConfig =
+        homelabLib.hardenedServiceConfig
+        // homelabLib.memorySlice {
+          high = "48M";
+          max = "64M";
+          swap = "32M";
+        }
+        // {
+          ExecStart = "${pkgs.miniserve}/bin/miniserve --interfaces ${cfg.listenAddress} --port ${toString cfg.port} ${cfg.shareDirectory}";
+          User = "miniserve";
+          Group = "miniserve";
+          UMask = "0077";
+          StateDirectory = "miniserve";
+          StateDirectoryMode = "0700";
+          Restart = "on-failure";
+          RestartSec = "5s";
+          ReadOnlyPaths = [ cfg.shareDirectory ];
+        };
     };
 
     homelab.persistence.paths = [ "/var/lib/miniserve" ];

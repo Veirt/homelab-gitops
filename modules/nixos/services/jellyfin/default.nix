@@ -1,6 +1,7 @@
 { config, lib, ... }:
 let
   cfg = config.homelab.services.jellyfin;
+  homelabLib = import ../../../../lib { inherit lib; };
 in
 {
   options.homelab.services.jellyfin = {
@@ -68,14 +69,16 @@ in
   config = lib.mkIf cfg.enable {
     services.jellyfin = {
       enable = true;
-      dataDir = cfg.dataDir;
-      configDir = cfg.configDir;
-      cacheDir = cfg.cacheDir;
-      logDir = cfg.logDir;
+      inherit (cfg)
+        dataDir
+        configDir
+        cacheDir
+        logDir
+        ;
       openFirewall = false;
     }
-    // lib.optionalAttrs (cfg.user != null) { user = cfg.user; }
-    // lib.optionalAttrs (cfg.group != null) { group = cfg.group; };
+    // lib.optionalAttrs (cfg.user != null) { inherit (cfg) user; }
+    // lib.optionalAttrs (cfg.group != null) { inherit (cfg) group; };
 
     systemd.services.jellyfin = {
       unitConfig.RequiresMountsFor = cfg.requiresMountsFor;
@@ -85,19 +88,21 @@ in
         DOTNET_GCHeapHardLimit = "0x30000000";
         MALLOC_ARENA_MAX = "2";
       };
-      serviceConfig = {
-        Slice = "apps.slice";
-        MemoryHigh = "768M";
-        MemoryMax = "1280M";
-        MemorySwapMax = "512M";
-        SupplementaryGroups = [
-          "render"
-          "video"
-        ];
-        PrivateUsers = lib.mkForce false;
-        BindReadOnlyPaths = lib.mkIf cfg.mediaReadOnly cfg.mediaMounts;
-        BindPaths = lib.mkIf (!cfg.mediaReadOnly) cfg.mediaMounts;
-      };
+      serviceConfig =
+        homelabLib.memorySlice {
+          high = "768M";
+          max = "1280M";
+          swap = "512M";
+        }
+        // {
+          SupplementaryGroups = [
+            "render"
+            "video"
+          ];
+          PrivateUsers = lib.mkForce false;
+          BindReadOnlyPaths = lib.mkIf cfg.mediaReadOnly cfg.mediaMounts;
+          BindPaths = lib.mkIf (!cfg.mediaReadOnly) cfg.mediaMounts;
+        };
     };
 
     # Preserve the library database, users, and service configuration. The
