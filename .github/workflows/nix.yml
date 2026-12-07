@@ -3,6 +3,7 @@ name: Nix CI
 on:
   push:
     branches: [master]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -25,6 +26,7 @@ jobs:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check Nix formatting
-        run: |
-          nix shell "github:NixOS/nixpkgs/c56a87d8e41ce69bd2af57eb35dcc117a9dfca33#nixfmt" \
-            -c bash -c 'find modules -name "*.nix" -print0 | xargs -0 nixfmt --check'
+        run: nix fmt -- --ci
+
+      - name: Run flake checks
+        run: nix flake check

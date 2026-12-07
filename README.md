@@ -1,147 +1,70 @@
 # My Homelab
 
-This repository is where I keep the GitOps configuration for my homelab. I use
-it as a place to run the software I build, try out new tools, and automate
-parts of my daily life. It is mostly a hobby project, but it also helps me
-learn more about DevOps and cloud-native practices in a practical way.
+This repository contains the public, reusable NixOS service modules for my
+homelab, packaged as a Nix flake. Host-specific configurations, secrets,
+firewall rules, reverse proxy routes, and backups live in a separate private
+repository.
 
-I don't aim for perfection here (seriously). Things will change often as I experiment and
-figure out better ways to manage this. This repo works both as
-documentation for myself and as something others can look at to learn from. If you
-find something useful, feel free to use it in your own projects.
+## Flake Usage
 
-The setup includes a mix of media services, personal productivity tools, and
-infrastructure components. Some are for fun, some are for convenience, and
-others are just experiments.
+Import either the full module collection (`nixosModules.default`, which exposes
+all `homelab.services.*` options disabled by default) or individual service
+modules alongside `nixosModules.persistence` and `quadlet-nix`:
 
-Feel free to explore and see how everything is set up. If you have any
-questions or suggestions, you can reach out to me on Discord (veirt). If I can help you with something, I
-will be happy to do so.
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    homelab-gitops = {
+      url = "github:Veirt/homelab-gitops";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
 
-# Installed Apps
+  outputs = { nixpkgs, homelab-gitops, ... }: {
+    nixosConfigurations.example = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        homelab-gitops.nixosModules.default
+        {
+          homelab.services.vaultwarden = {
+            enable = true;
+            domain = "https://vault.example.com";
+          };
+        }
+      ];
+    };
+  };
+}
+```
 
-<h2>🎬 Media</h2>
-<table>
-    <tr>
-        <th></th>
-        <th>Name</th>
-        <th>Description</th>
-    </tr>
-    <tr>
-        <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/jellyfin.svg" width="32" /></td>
-        <td>Jellyfin</td>
-        <td>Media server for streaming movies and TV shows.</td>
-    </tr>
-    <tr>
-        <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/metube.svg" width="32" /></td>
-        <td>Metube</td>
-        <td>YouTube-DL web UI for downloading videos.</td>
-    </tr>
-    <tr>
-        <td><img src="https://github.com/svenstaro/miniserve/raw/master/data/logo.svg" width="32" /></td>
-        <td>Miniserve</td>
-        <td>Simple self-hosted file server.</td>
-    </tr>
-    <tr>
-        <td></td>
-        <td>Dufs</td>
-        <td>Lightweight file server with WebDAV support.</td>
-    </tr>
-    <tr>
-        <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/syncthing.svg" width="32" /></td>
-        <td>Syncthing</td>
-        <td>Continuous file synchronization between devices.</td>
-    </tr>
-</table>
+## Available Modules
 
-<h2>📝 Productivity & Automation</h2>
-<table>
-    <tr>
-        <th></th>
-        <th>Name</th>
-        <th>Description</th>
-    </tr>
-    <tr>
-        <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/paperless-ngx.svg" width="32" /></td>
-        <td>Paperless-NGX</td>
-        <td>Document management system for organizing and searching PDFs.</td>
-    </tr>
-    <tr>
-        <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/png/searxng.png" width="32" /></td>
-        <td>Searxng</td>
-        <td>Privacy-focused metasearch engine.</td>
-    </tr>
-    <tr>
-        <td><img src="https://raw.githubusercontent.com/Veirt/vesta/refs/heads/master/static/logo-bg.png" width="32" /></td>
-        <td>Vesta</td>
-        <td>Dashboard for monitoring server services.</td>
-    </tr>
-    <tr>
-        <td><img src="https://i.imgur.com/aCmA6rH.png" width="32" /></td>
-        <td>MySpeed</td>
-        <td>Automated internet speed test tool.</td>
-    </tr>
-    <tr>
-        <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/vaultwarden.svg" width="32" /></td>
-        <td>Vaultwarden</td>
-        <td>Password manager compatible with Bitwarden clients.</td>
-    </tr>
-    <tr>
-        <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/wakapi.svg" width="32" /></td>
-        <td>Wakapi</td>
-        <td>Time-tracking tool for monitoring coding activity.</td>
-    </tr>
-    <tr>
-        <td><img src="https://raw.githubusercontent.com/sissbruecker/linkding/master/screenshot.png" width="32" /></td>
-        <td>Linkding</td>
-        <td>Self-hosted bookmark manager that is designed to be minimal, fast, and easy to set up.</td>
-    </tr>
-</table>
+All 16 modules under `modules/nixos/services/` are disabled by default and
+configured under `homelab.services.<name>`:
 
- <h2>⚙️ Infrastructure</h2>
- <table>
-     <tr>
-         <th></th>
-         <th>Name</th>
-         <th>Description</th>
-     </tr>
-     <tr>
-         <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/adguard-home.svg" width="32" /></td>
-         <td>AdGuard Home</td>
-         <td>DNS-level ad and tracker blocker for your entire network.</td>
-     </tr>
- </table>
- 
- <h2>📊 Monitoring</h2>
- <table>
-     <tr>
-         <th></th>
-         <th>Name</th>
-         <th>Description</th>
-     </tr>
-     <tr>
-         <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/grafana.svg" width="32" /></td>
-         <td>Grafana</td>
-         <td>Visualization and analytics platform for metrics, logs, and traces.</td>
-     </tr>
-     <tr>
-         <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/prometheus.svg" width="32" /></td>
-         <td>Prometheus</td>
-        <td>Host-native NixOS metrics collection with remote write to VictoriaMetrics.</td>
-     </tr>
-     <tr>
-         <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/loki.svg" width="32" /></td>
-         <td>Loki</td>
-         <td>Log aggregation for journald logs shipped by Alloy.</td>
-     </tr>
-     <tr>
-         <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/alloy.svg" width="32" /></td>
-         <td>Alloy</td>
-        <td>Host-native NixOS telemetry agent shipping journald logs to Loki.</td>
-     </tr>
-     <tr>
-         <td><img src="https://cdn.jsdelivr.net/gh/walkxcode/dashboard-icons/svg/victoriametrics.svg" width="32" /></td>
-         <td>Victoria Metrics</td>
-         <td>High-performance metrics storage and querying.</td>
-     </tr>
- </table>
+| Module | Option Prefix | Runtime | Description |
+| --- | --- | --- | --- |
+| `blackbox-exporter` | `homelab.services.blackboxExporter` | Podman Quadlet | Prometheus Blackbox Exporter for HTTP/DNS/TCP probing. |
+| `deeptutor` | `homelab.services.deeptutor` | Podman Quadlet | DeepTutor AI-powered learning workspace. |
+| `dufs` | `homelab.services.dufs` | Systemd (native) | Lightweight read-only file server. |
+| `grafana` | `homelab.services.grafana` | Podman Quadlet | Dashboards and visualization with declarative datasources and folders. |
+| `jellyfin` | `homelab.services.jellyfin` | NixOS (`services.jellyfin`) | Media server with hardware transcoding group support. |
+| `loki` | `homelab.services.loki` | Podman Quadlet | Log aggregation backend with TSDB v13 storage. |
+| `miniserve` | `homelab.services.miniserve` | Systemd (native) | Minimal read-only HTTP file server. |
+| `ntfy` | `homelab.services.ntfy` | NixOS (`services.ntfy-sh`) | Push notification server. |
+| `searxng` | `homelab.services.searxng` | Podman Quadlet | Privacy-focused metasearch engine with `searxng_serpapi` plugin. |
+| `silverbullet` | `homelab.services.silverbullet` | Podman Quadlet | Personal knowledge management and Markdown workspace. |
+| `syncthing` | `homelab.services.syncthing` | NixOS (`services.syncthing`) | Continuous peer-to-peer file synchronization. |
+| `vaultwarden` | `homelab.services.vaultwarden` | Podman Quadlet | Bitwarden-compatible password manager. |
+| `vesta` | `homelab.services.vesta` | Podman Quadlet | Homelab service dashboard. |
+| `victoria-logs` | `homelab.services.victoriaLogs` | Podman Quadlet | Single-node log database. |
+| `victoria-metrics` | `homelab.services.victoriaMetrics` | Podman Quadlet | Single-node time-series metrics database. |
+| `wakapi` | `homelab.services.wakapi` | Podman Quadlet | WakaTime-compatible coding activity tracker. |
+
+## Validation
+
+```sh
+nix fmt -- --ci
+nix flake check
+```
