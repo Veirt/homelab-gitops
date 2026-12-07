@@ -67,6 +67,12 @@ in
       description = "URL for Loki.";
     };
 
+    pyroscopeUrl = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Optional URL for Grafana Pyroscope.";
+    };
+
     goMemLimit = lib.mkOption {
       type = lib.types.str;
       default = "384MiB";
@@ -123,10 +129,22 @@ in
           (builtins.readFile ./grafana.container);
 
       "grafana/provisioning/datasources/homelab.yaml".text =
-        builtins.replaceStrings
-          [ "@PROMETHEUS_URL@" "@VICTORIA_METRICS_URL@" "@LOKI_URL@" ]
-          [ cfg.prometheusUrl cfg.victoriaMetricsUrl cfg.lokiUrl ]
-          (builtins.readFile ./datasources.yaml);
+        (lib.removeSuffix "\n" (
+          builtins.replaceStrings
+            [ "@PROMETHEUS_URL@" "@VICTORIA_METRICS_URL@" "@LOKI_URL@" ]
+            [ cfg.prometheusUrl cfg.victoriaMetricsUrl cfg.lokiUrl ]
+            (builtins.readFile ./datasources.yaml)
+        ))
+        + lib.optionalString (cfg.pyroscopeUrl != null) (
+          "\n  - name: pyroscope\n"
+          + "    type: grafana-pyroscope-datasource\n"
+          + "    uid: pyroscope-rhea\n"
+          + "    access: proxy\n"
+          + "    url: ${builtins.toJSON cfg.pyroscopeUrl}\n"
+          + "    editable: false\n"
+          + "    version: 1"
+        )
+        + "\n";
 
       "grafana/provisioning/dashboards/homelab.yaml".source = ./dashboards.yaml;
     }
