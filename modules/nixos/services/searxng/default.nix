@@ -1,6 +1,11 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  cfg = config.homelab.services.searxng;
+  homelabLib = import ../../../../lib { inherit lib; };
   searxngSerpapiSrc = pkgs.fetchFromGitHub {
     owner = "Veirt";
     repo = "searxng-serpapi";
@@ -8,21 +13,34 @@ let
     hash = "sha256-hFXTNxdQXVsgpyV2fBrluwwe4wYw6hfy9wahE08O+/8=";
   };
 in
-{
-  options.homelab.services.searxng = {
-    enable = lib.mkEnableOption "the SearXNG Podman Quadlet";
-
-    listenAddress = lib.mkOption {
-      type = lib.types.str;
-      default = "127.0.0.1";
-      description = "Host address on which the SearXNG container publishes port 18888.";
-    };
+homelabLib.mkQuadletService {
+  attrName = "searxng";
+  description = "SearXNG metasearch engine";
+  enableDescription = "the SearXNG Podman Quadlet";
+  image = "ghcr.io/searxng/searxng:2026.11.11-248b8ffc0";
+  listenAddressDescription = "Host address on which the SearXNG container publishes port 18888.";
+  hasEnvironmentFile = true;
+  requiresMountsFor = [ "/var/lib/searxng" ];
+  memory = {
+    high = "256M";
+    max = "512M";
+    swap = "256M";
   };
-
-  config = lib.mkIf cfg.enable {
-    environment.etc."containers/systemd/searxng.container".text =
-      builtins.replaceStrings [ "@LISTEN_ADDRESS@" ] [ cfg.listenAddress ]
-        (builtins.readFile ./searxng.container);
+  persistencePaths = [ "/var/lib/searxng" ];
+  containerConfig = cfg: {
+    pull = "missing";
+    environments = {
+      PYTHONPATH = "/opt/searxng-plugins";
+      FORCE_OWNERSHIP = "false";
+      MALLOC_ARENA_MAX = "2";
+    };
+    volumes = [
+      "/var/lib/searxng/config:/etc/searxng"
+      "/etc/searxng/searxng_serpapi:/opt/searxng-plugins/searxng_serpapi:ro"
+    ];
+    publishPorts = [ "${cfg.listenAddress}:18888:8080" ];
+  };
+  extraConfig = _: {
     environment.etc."searxng/searxng_serpapi".source = "${searxngSerpapiSrc}/src/searxng_serpapi";
   };
-}
+} { inherit config; }

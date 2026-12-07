@@ -1,37 +1,26 @@
 { config, lib, ... }:
-let
-  cfg = config.homelab.services.wakapi;
-in
-{
-  options.homelab.services.wakapi = {
-    enable = lib.mkEnableOption "the Wakapi Podman Quadlet";
-
-    listenAddress = lib.mkOption {
-      type = lib.types.str;
-      default = "127.0.0.1";
-      description = "Host address on which the Wakapi container publishes its port.";
-    };
-
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 13000;
-      description = "LAN port published for Wakapi.";
-    };
-
-    goMemLimit = lib.mkOption {
-      type = lib.types.str;
-      default = "128MiB";
-      description = "Go soft memory limit (GOMEMLIMIT) for Wakapi.";
-    };
+(import ../../../../lib { inherit lib; }).mkQuadletService {
+  attrName = "wakapi";
+  description = "Wakapi coding activity tracker";
+  enableDescription = "the Wakapi Podman Quadlet";
+  image = "ghcr.io/muety/wakapi:2.18.2";
+  listenAddressDescription = "Host address on which the Wakapi container publishes its port.";
+  portDefault = 13000;
+  portDescription = "LAN port published for Wakapi.";
+  goMemLimitDefault = "128MiB";
+  goMemLimitDescription = "Go soft memory limit (GOMEMLIMIT) for Wakapi.";
+  hasEnvironmentFile = true;
+  requiresMountsFor = [ "/var/lib/wakapi" ];
+  memory = {
+    high = "128M";
+    max = "256M";
+    swap = "128M";
   };
-
-  config = lib.mkIf cfg.enable {
-    environment.etc."containers/systemd/wakapi.container".text =
-      builtins.replaceStrings
-        [ "@LISTEN_ADDRESS@" "@PORT@" "@GO_MEM_LIMIT@" ]
-        [ cfg.listenAddress (toString cfg.port) cfg.goMemLimit ]
-        (builtins.readFile ./wakapi.container);
-
-    homelab.persistence.paths = [ "/var/lib/wakapi" ];
+  persistencePaths = [ "/var/lib/wakapi" ];
+  containerConfig = cfg: {
+    pull = "missing";
+    environments.GOMEMLIMIT = cfg.goMemLimit;
+    volumes = [ "/var/lib/wakapi:/data" ];
+    publishPorts = [ "${cfg.listenAddress}:${toString cfg.port}:3000" ];
   };
-}
+} { inherit config; }

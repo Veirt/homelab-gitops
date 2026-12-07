@@ -1,23 +1,25 @@
 { config, lib, ... }:
-let
-  cfg = config.homelab.services.silverbullet;
-in
-{
-  options.homelab.services.silverbullet = {
-    enable = lib.mkEnableOption "the SilverBullet Podman Quadlet";
-
-    listenAddress = lib.mkOption {
-      type = lib.types.str;
-      default = "127.0.0.1";
-      description = "Host address on which SilverBullet publishes port 3001.";
+(import ../../../../lib { inherit lib; }).mkQuadletService {
+  attrName = "silverbullet";
+  description = "SilverBullet personal knowledge management";
+  enableDescription = "the SilverBullet Podman Quadlet";
+  image = "ghcr.io/silverbulletmd/silverbullet:3.0.1-slim";
+  listenAddressDescription = "Host address on which SilverBullet publishes port 3001.";
+  requiresMountsFor = [ "/var/lib/silverbullet" ];
+  memory = {
+    high = "128M";
+    max = "256M";
+    swap = "128M";
+  };
+  persistencePaths = [ "/var/lib/silverbullet" ];
+  containerConfig = cfg: {
+    pull = "missing";
+    environments = {
+      PUID = "1000";
+      PGID = "1000";
+      SB_RUNTIME_API = "0";
     };
+    volumes = [ "/var/lib/silverbullet:/data" ];
+    publishPorts = [ "${cfg.listenAddress}:3001:3000" ];
   };
-
-  config = lib.mkIf cfg.enable {
-    environment.etc."containers/systemd/silverbullet.container".text =
-      builtins.replaceStrings [ "@LISTEN_ADDRESS@" ] [ cfg.listenAddress ]
-        (builtins.readFile ./silverbullet.container);
-
-    homelab.persistence.paths = [ "/var/lib/silverbullet" ];
-  };
-}
+} { inherit config; }
