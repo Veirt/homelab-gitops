@@ -4,7 +4,7 @@
   unitName = "victoria-metrics";
   description = "VictoriaMetrics single-node time-series database";
   enableDescription = "the VictoriaMetrics Podman Quadlet";
-  image = "docker.io/victoriametrics/victoria-metrics:v1.157.0";
+  image = "docker.io/victoriametrics/victoria-metrics:v1.158.0";
   hasNetwork = true;
   extraOptions = {
     scrapeConfigFile = lib.mkOption {
