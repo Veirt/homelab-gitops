@@ -4,7 +4,7 @@
   description = "DeepTutor learning workspace";
   documentation = "https://github.com/HKUDS/DeepTutor";
   enableDescription = "the DeepTutor Podman Quadlet";
-  image = "ghcr.io/hkuds/deeptutor:1.7.4";
+  image = "ghcr.io/hkuds/deeptutor:1.7.6";
   requiresMountsFor = [ "/var/lib/deeptutor/data" ];
   memory = [
     "768M"
