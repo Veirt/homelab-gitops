@@ -4,7 +4,7 @@
   unitName = "blackbox-exporter";
   description = "Prometheus Blackbox Exporter";
   enableDescription = "the Blackbox Exporter Podman Quadlet";
-  image = "ghcr.io/prometheus/blackbox-exporter:v0.29.1";
+  image = "ghcr.io/prometheus/blackbox-exporter:v0.30.0";
   listenAddressDefault = ":9115";
   hasNetwork = true;
   extraOptions = {
