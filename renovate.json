@@ -5,7 +5,7 @@
       "customType": "regex",
       "managerFilePatterns": ["/\\.nix$/"],
       "matchStrings": [
-        "image\\s*=\\s*\"(?!localhost/|[^\"]*\\.build\")(?<depName>[^:@\"\\s]+)(?::(?<currentValue>[^@\"\\s]+))?(?:@(?<currentDigest>sha256:[a-f0-9]+))?\""
+        "image\\s*=\\s*\"(?<depName>[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+/[^:@\"\\s]+)(?::(?<currentValue>[^@\"\\s]+))?(?:@(?<currentDigest>sha256:[a-f0-9]+))?\""
       ],
       "datasourceTemplate": "docker"
     }
