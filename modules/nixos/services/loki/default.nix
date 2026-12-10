@@ -3,7 +3,7 @@
   attrName = "loki";
   description = "Loki log aggregation";
   enableDescription = "the Loki Podman Quadlet";
-  image = "docker.io/grafana/loki:3.7.10";
+  image = "docker.io/grafana/loki:3.7.11";
   goMemLimitDefault = "256MiB";
   requiresMountsFor = [ "/var/lib/loki" ];
   memory = [
