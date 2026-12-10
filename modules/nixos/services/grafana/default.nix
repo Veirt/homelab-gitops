@@ -130,7 +130,7 @@ in
       };
 
       containerConfig = {
-        image = "docker.io/grafana/grafana:13.3.2";
+        image = "docker.io/grafana/grafana:13.4.0";
         name = "grafana";
         user = "1000:1000";
         logDriver = "journald";
