@@ -4,7 +4,7 @@
   unitName = "victoria-logs";
   description = "VictoriaLogs single-node log database";
   enableDescription = "the VictoriaLogs Podman Quadlet";
-  image = "docker.io/victoriametrics/victoria-logs:v1.55.0";
+  image = "docker.io/victoriametrics/victoria-logs:v1.56.0";
   hasNetwork = true;
   extraOptions = {
     retentionPeriod = lib.mkOption {
