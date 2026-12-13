@@ -3,7 +3,7 @@
   attrName = "wakapi";
   description = "Wakapi coding activity tracker";
   enableDescription = "the Wakapi Podman Quadlet";
-  image = "ghcr.io/muety/wakapi:2.19.0";
+  image = "ghcr.io/muety/wakapi:2.19.1";
   portDefault = 13000;
   goMemLimitDefault = "128MiB";
   hasEnvironmentFile = true;
