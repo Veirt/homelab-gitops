@@ -1,4 +1,4 @@
-{ ... }:
+_:
 let
   entries = builtins.readDir ./.;
   serviceDirs = builtins.filter (
