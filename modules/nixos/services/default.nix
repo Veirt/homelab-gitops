@@ -1,21 +1,10 @@
 { ... }:
+let
+  entries = builtins.readDir ./.;
+  serviceDirs = builtins.filter (
+    name: entries.${name} == "directory" && builtins.pathExists (./. + "/${name}/default.nix")
+  ) (builtins.attrNames entries);
+in
 {
-  imports = [
-    ./blackbox-exporter
-    ./deeptutor
-    ./dufs
-    ./grafana
-    ./jellyfin
-    ./loki
-    ./miniserve
-    ./ntfy
-    ./searxng
-    ./silverbullet
-    ./syncthing
-    ./vaultwarden
-    ./vesta
-    ./victoria-logs
-    ./victoria-metrics
-    ./wakapi
-  ];
+  imports = map (name: ./. + "/${name}") serviceDirs;
 }

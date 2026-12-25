@@ -14,27 +14,18 @@
     }:
     let
       system = "x86_64-linux";
+      serviceEntries = builtins.readDir ./modules/nixos/services;
+      serviceNames = builtins.filter (
+        name:
+        serviceEntries.${name} == "directory"
+        && builtins.pathExists (./modules/nixos/services + "/${name}/default.nix")
+      ) (builtins.attrNames serviceEntries);
+      serviceModules = nixpkgs.lib.genAttrs serviceNames (name: ./modules/nixos/services + "/${name}");
     in
     {
       lib = import ./lib { inherit (nixpkgs) lib; };
 
-      nixosModules = {
-        blackbox-exporter = ./modules/nixos/services/blackbox-exporter;
-        deeptutor = ./modules/nixos/services/deeptutor;
-        dufs = ./modules/nixos/services/dufs;
-        grafana = ./modules/nixos/services/grafana;
-        jellyfin = ./modules/nixos/services/jellyfin;
-        loki = ./modules/nixos/services/loki;
-        miniserve = ./modules/nixos/services/miniserve;
-        ntfy = ./modules/nixos/services/ntfy;
-        searxng = ./modules/nixos/services/searxng;
-        silverbullet = ./modules/nixos/services/silverbullet;
-        syncthing = ./modules/nixos/services/syncthing;
-        vaultwarden = ./modules/nixos/services/vaultwarden;
-        vesta = ./modules/nixos/services/vesta;
-        victoria-logs = ./modules/nixos/services/victoria-logs;
-        victoria-metrics = ./modules/nixos/services/victoria-metrics;
-        wakapi = ./modules/nixos/services/wakapi;
+      nixosModules = serviceModules // {
         persistence = ./modules/nixos/persistence.nix;
         default = {
           imports = [
