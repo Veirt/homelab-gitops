@@ -10,7 +10,7 @@ This repository is a Nix flake exporting reusable NixOS service modules (`nixosM
 ## Shape
 
 - One directory per service: `modules/nixos/services/<service>/default.nix` plus any static config files (e.g. `config.yaml`, `blackbox.yml`, `dashboards.yaml`).
-- Export the service from `modules/nixos/services/default.nix` AND explicitly in `flake.nix` under `nixosModules.<service>`.
+- Services are auto-discovered from subdirectories by both `modules/nixos/services/default.nix` and `flake.nix` (`nixosModules.<service>`); no manual export line is needed.
 - For standard Podman Quadlet services, use `mkQuadletService` from `lib/default.nix` (`(import ../../../../lib { inherit lib; }).mkQuadletService`), backed by `SEIAROTg/quadlet-nix` (`virtualisation.quadlet.containers.<unitName>`).
 - For native systemd/NixOS services with security sandboxes or `apps.slice` limits, reuse `hardenedServiceConfig` and `memorySlice` from `lib/default.nix`.
 - Options live under `homelab.services.<service>`: `enable = lib.mkEnableOption "..."`, `listenAddress` (defaulting to `"127.0.0.1"` unless container-internal), optional `port`, `network`, `environmentFile`, `goMemLimit`, and service-specific typed `lib.mkOption` values with defaults and descriptions.
