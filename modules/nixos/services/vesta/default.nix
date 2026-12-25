@@ -16,6 +16,7 @@
   persistencePaths = [ "/var/lib/vesta" ];
   containerConfig = cfg: {
     pull = "missing";
+    autoUpdate = "registry";
     environments = {
       VESTA_COOKIE_SECURE = "true";
       VESTA_PLUGINS = "/data/plugins";
