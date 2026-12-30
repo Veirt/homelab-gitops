@@ -3,7 +3,7 @@
   attrName = "vaultwarden";
   description = "Vaultwarden password manager";
   enableDescription = "the Vaultwarden Podman Quadlet";
-  image = "docker.io/vaultwarden/server:1.37.5";
+  image = "docker.io/vaultwarden/server:1.38.0";
   extraOptions.domain = lib.mkOption {
     type = lib.types.str;
     default = "https://localhost";
