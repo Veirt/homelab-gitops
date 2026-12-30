@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out source
@@ -34,7 +34,7 @@ jobs:
   notify-private:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: check
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Dispatch public-updated to homelab-gitops-private
